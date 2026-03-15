@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<meta name="theme-color" content="#3B82F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1A2E" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Sudoku</title>
+<style>
+:root {
+  --primary: #3B82F6;
+  --primary-dark: #60A5FA;
+  --surface: #FFFBFE;
+  --surface-variant: #F1F5F9;
+  --on-surface: #1C1B1F;
+  --on-surface-variant: #64748B;
+  --cell-bg: #FFFFFF;
+  --selected-cell: #BBDEFB;
+  --highlighted-cell: #E3F2FD;
+  --matching-cell: #C8E6FF;
+  --error-bg: #FECACA;
+  --error: #EF4444;
+  --success: #22C55E;
+  --given-text: #1E293B;
+  --user-text: #3B82F6;
+  --notes-text: #94A3B8;
+  --grid-thin: #CBD5E1;
+  --grid-thick: #334155;
+  --numpad-bg: #F1F5F9;
+  --numpad-text: #1E293B;
+  --action-bg: #F8FAFC;
+  --action-active: #DBEAFE;
+  --overlay-bg: rgba(255,251,254,0.95);
+  --card-bg: #FFFFFF;
+  --divider: #E2E8F0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #60A5FA;
+    --surface: #1A1A2E;
+    --surface-variant: #2A2A3C;
+    --on-surface: #E6E1E5;
+    --on-surface-variant: #94A3B8;
+    --cell-bg: #232336;
+    --selected-cell: #1E3A5F;
+    --highlighted-cell: #1A2332;
+    --matching-cell: #1E3348;
+    --error-bg: #451A1A;
+    --given-text: #E2E8F0;
+    --user-text: #60A5FA;
+    --notes-text: #64748B;
+    --grid-thin: #475569;
+    --grid-thick: #CBD5E1;
+    --numpad-bg: #2A2A3C;
+    --numpad-text: #E2E8F0;
+    --action-bg: #2A2A3C;
+    --action-active: #1E3A5F;
+    --overlay-bg: rgba(26,26,46,0.95);
+    --card-bg: #232336;
+    --divider: #334155;
+  }
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--surface);
+  color: var(--on-surface);
+  overflow: hidden;
+  height: 100dvh;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Screens */
+.screen { display:none; flex-direction:column; height:100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0; }
+.screen.active { display:flex; }
+
+/* HOME SCREEN */
+#home { justify-content:center; align-items:center; }
+.home-top { position:absolute; top:env(safe-area-inset-top,0); right:8px; display:flex; gap:4px; padding:8px; }
+.home-top button { background:none; border:none; color:var(--on-surface-variant); padding:8px; cursor:pointer; border-radius:50%; font-size:20px; }
+.home-title { font-size:48px; font-weight:700; color:var(--primary); margin-bottom:8px; }
+.home-subtitle { color:var(--on-surface-variant); font-size:16px; margin-bottom:48px; }
+.home-buttons { display:flex; flex-direction:column; gap:12px; width:80%; max-width:320px; }
+.btn { padding:16px 24px; border-radius:16px; border:none; font-size:16px; font-weight:600; cursor:pointer; transition:transform 0.1s; }
+.btn:active { transform:scale(0.97); }
+.btn-primary { background:var(--primary); color:white; }
+.btn-outline { background:transparent; border:2px solid var(--primary); color:var(--primary); }
+.btn-text { background:none; border:none; color:var(--primary); padding:12px; font-size:14px; font-weight:500; cursor:pointer; }
+
+/* GAME SCREEN */
+#game { padding:0 0 env(safe-area-inset-bottom) 0; }
+.game-top { display:flex; align-items:center; padding:8px; gap:4px; padding-top: max(8px, env(safe-area-inset-top)); }
+.game-top button { background:none; border:none; color:var(--on-surface); padding:8px; cursor:pointer; font-size:18px; }
+.game-difficulty { font-size:16px; font-weight:600; }
+.game-spacer { flex:1; }
+.game-mistakes { font-size:13px; color:var(--on-surface-variant); }
+.game-mistakes.has-errors { color:var(--error); }
+.game-timer { font-size:13px; color:var(--on-surface-variant); display:flex; align-items:center; gap:3px; }
+
+/* Board */
+.board-container { flex:1; display:flex; align-items:center; justify-content:center; padding:0 8px; min-height:0; }
+#board { border:2.5px solid var(--grid-thick); touch-action:none; }
+
+/* Actions */
+.action-bar { display:flex; justify-content:center; gap:12px; padding:10px 24px; }
+.action-btn { display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 16px; border-radius:12px; border:none; background:var(--action-bg); color:var(--on-surface); cursor:pointer; font-size:11px; transition:background 0.15s; position:relative; }
+.action-btn svg { width:22px; height:22px; }
+.action-btn.active { background:var(--action-active); color:var(--primary); }
+.action-btn.disabled { opacity:0.4; pointer-events:none; }
+.action-badge { position:absolute; top:2px; right:6px; font-size:9px; font-weight:700; color:var(--primary); }
+
+/* Number Pad */
+.number-pad { display:flex; gap:4px; padding:8px 12px; }
+.num-btn { flex:1; display:flex; flex-direction:column; align-items:center; padding:6px 0; border-radius:8px; border:none; background:var(--numpad-bg); cursor:pointer; transition:transform 0.1s, opacity 0.15s; }
+.num-btn:active { transform:scale(0.93); }
+.num-btn.complete { opacity:0.3; pointer-events:none; }
+.num-remaining { font-size:10px; color:var(--on-surface-variant); line-height:1; }
+.num-value { font-size:24px; font-weight:600; color:var(--numpad-text); line-height:1.2; }
+
+/* Bottom spacer */
+.bottom-spacer { height:8px; flex-shrink:0; }
+
+/* Dialogs / Overlays */
+.overlay { display:none; position:fixed; top:0;left:0;right:0;bottom:0; z-index:100; justify-content:center; align-items:center; }
+.overlay.active { display:flex; }
+.overlay-backdrop { position:absolute; top:0;left:0;right:0;bottom:0; background:rgba(0,0,0,0.5); }
+.dialog { position:relative; background:var(--card-bg); border-radius:24px; padding:32px; width:85%; max-width:340px; text-align:center; box-shadow:0 8px 32px rgba(0,0,0,0.15); }
+.dialog-icon { font-size:56px; margin-bottom:12px; }
+.dialog-title { font-size:24px; font-weight:700; margin-bottom:8px; }
+.dialog-text { font-size:15px; color:var(--on-surface-variant); margin-bottom:24px; line-height:1.4; }
+.dialog-stats { display:flex; justify-content:space-around; margin-bottom:24px; }
+.dialog-stat { text-align:center; }
+.dialog-stat-value { font-size:22px; font-weight:700; color:var(--primary); }
+.dialog-stat-label { font-size:11px; color:var(--on-surface-variant); }
+.dialog .btn { width:100%; margin-bottom:8px; }
+
+/* Pause overlay */
+.pause-overlay { background:var(--overlay-bg); flex-direction:column; gap:16px; cursor:pointer; }
+.pause-play-btn { width:72px; height:72px; border-radius:20px; background:var(--primary); color:white; border:none; font-size:36px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.pause-text { font-size:24px; font-weight:600; }
+.pause-subtext { font-size:14px; color:var(--on-surface-variant); }
+
+/* Difficulty selector */
+.difficulty-sheet { position:fixed; bottom:0; left:0; right:0; background:var(--card-bg); border-radius:24px 24px 0 0; padding:24px; padding-bottom:max(24px,env(safe-area-inset-bottom)); z-index:110; transform:translateY(100%); transition:transform 0.3s ease; box-shadow:0 -4px 24px rgba(0,0,0,0.1); }
+.difficulty-sheet.active { transform:translateY(0); }
+.difficulty-sheet h2 { font-size:24px; font-weight:700; margin-bottom:16px; }
+.diff-option { display:flex; align-items:center; padding:14px 18px; border-radius:12px; background:var(--surface-variant); margin-bottom:8px; cursor:pointer; transition:transform 0.1s; border:none; width:100%; text-align:left; color:var(--on-surface); }
+.diff-option:active { transform:scale(0.98); }
+.diff-name { font-size:16px; font-weight:600; color:var(--primary); }
+.diff-desc { font-size:12px; color:var(--on-surface-variant); }
+.sheet-backdrop { position:fixed; top:0;left:0;right:0;bottom:0; background:rgba(0,0,0,0.4); z-index:105; display:none; }
+.sheet-backdrop.active { display:block; }
+
+/* STATISTICS SCREEN */
+#statistics { overflow-y:auto; }
+.stats-top { display:flex; align-items:center; padding:8px; padding-top:max(8px,env(safe-area-inset-top)); }
+.stats-top button { background:none; border:none; color:var(--on-surface); padding:8px; cursor:pointer; font-size:18px; }
+.stats-top h1 { font-size:18px; font-weight:600; }
+.stats-tabs { display:flex; border-bottom:1px solid var(--divider); padding:0 16px; }
+.stats-tab { padding:12px 16px; border:none; background:none; color:var(--on-surface-variant); font-size:14px; font-weight:500; cursor:pointer; border-bottom:2px solid transparent; }
+.stats-tab.active { color:var(--primary); border-bottom-color:var(--primary); }
+.stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:20px; }
+.stat-card { background:var(--surface-variant); border-radius:12px; padding:16px; text-align:center; }
+.stat-card.full { grid-column:1/-1; }
+.stat-value { font-size:24px; font-weight:700; color:var(--primary); }
+.stat-label { font-size:12px; color:var(--on-surface-variant); margin-top:4px; }
+
+/* SETTINGS SCREEN */
+#settings { overflow-y:auto; }
+.settings-top { display:flex; align-items:center; padding:8px; padding-top:max(8px,env(safe-area-inset-top)); }
+.settings-top button { background:none; border:none; color:var(--on-surface); padding:8px; cursor:pointer; font-size:18px; }
+.settings-top h1 { font-size:18px; font-weight:600; }
+.settings-content { padding:0 16px; }
+.settings-section { font-size:13px; font-weight:600; color:var(--primary); padding:16px 0 8px; }
+.settings-row { display:flex; align-items:center; padding:10px 0; }
+.settings-row-text { flex:1; }
+.settings-row-title { font-size:15px; font-weight:500; }
+.settings-row-desc { font-size:12px; color:var(--on-surface-variant); }
+.settings-divider { height:1px; background:var(--divider); margin:8px 0; }
+
+/* Toggle switch */
+.toggle { position:relative; width:48px; height:28px; flex-shrink:0; margin-left:16px; }
+.toggle input { opacity:0; width:0; height:0; }
+.toggle-slider { position:absolute; cursor:pointer; top:0;left:0;right:0;bottom:0; background:#ccc; border-radius:28px; transition:0.2s; }
+.toggle-slider:before { content:''; position:absolute; height:22px; width:22px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.2s; }
+.toggle input:checked + .toggle-slider { background:var(--primary); }
+.toggle input:checked + .toggle-slider:before { transform:translateX(20px); }
+
+/* Loading spinner */
+.loading { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; gap:16px; }
+.spinner { width:40px; height:40px; border:4px solid var(--divider); border-top-color:var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- HOME SCREEN -->
+<div id="home" class="screen active">
+  <div class="home-top">
+    <button onclick="showScreen('statistics')" title="Statistics">&#x1F4CA;</button>
+    <button onclick="showScreen('settings')" title="Settings">&#x2699;&#xFE0F;</button>
+  </div>
+  <div class="home-title">Sudoku</div>
+  <div class="home-subtitle">Train your brain</div>
+  <div class="home-buttons">
+    <button id="continueBtn" class="btn btn-primary" onclick="continueGame()" style="display:none">Continue</button>
+    <button class="btn btn-outline" onclick="showDifficultySheet()">New Game</button>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game" class="screen">
+  <div class="game-top">
+    <button onclick="goHome()">&#x2190;</button>
+    <span class="game-difficulty" id="gameDifficulty">Easy</span>
+    <div class="game-spacer"></div>
+    <span class="game-mistakes" id="gameMistakes">Mistakes: 0/3</span>
+    <span style="width:12px"></span>
+    <span class="game-timer" id="gameTimer">&#x23F1; 0:00</span>
+    <button onclick="pauseGame()">&#x23F8;</button>
+  </div>
+  <div class="board-container">
+    <canvas id="board"></canvas>
+  </div>
+  <div class="action-bar">
+    <button class="action-btn disabled" id="undoBtn" onclick="undo()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h13a4 4 0 0 1 0 8H7"/><path d="M3 10l4-4M3 10l4 4"/></svg>
+      <span>Undo</span>
+    </button>
+    <button class="action-btn" onclick="eraseCell()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3 16l9-9 8 8-4 4"/><path d="M6 11l8 8"/></svg>
+      <span>Erase</span>
+    </button>
+    <button class="action-btn" id="notesBtn" onclick="toggleNotes()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span>Notes</span>
+    </button>
+    <button class="action-btn" onclick="useHint()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+      <span>Hint</span>
+      <span class="action-badge" id="hintBadge"></span>
+    </button>
+  </div>
+  <div class="number-pad" id="numberPad"></div>
+  <div class="bottom-spacer"></div>
+</div>
+
+<!-- STATISTICS SCREEN -->
+<div id="statistics" class="screen">
+  <div class="stats-top">
+    <button onclick="showScreen('home')">&#x2190;</button>
+    <h1>Statistics</h1>
+  </div>
+  <div class="stats-tabs" id="statsTabs"></div>
+  <div class="stats-grid" id="statsGrid"></div>
+</div>
+
+<!-- SETTINGS SCREEN -->
+<div id="settings" class="screen">
+  <div class="settings-top">
+    <button onclick="showScreen('home')">&#x2190;</button>
+    <h1>Settings</h1>
+  </div>
+  <div class="settings-content" id="settingsContent"></div>
+</div>
+
+<!-- DIFFICULTY SHEET -->
+<div class="sheet-backdrop" id="sheetBackdrop" onclick="hideDifficultySheet()"></div>
+<div class="difficulty-sheet" id="difficultySheet">
+  <h2>New Game</h2>
+  <button class="diff-option" onclick="startGame('easy')"><div><div class="diff-name">Easy</div><div class="diff-desc">Perfect for beginners</div></div></button>
+  <button class="diff-option" onclick="startGame('medium')"><div><div class="diff-name">Medium</div><div class="diff-desc">A moderate challenge</div></div></button>
+  <button class="diff-option" onclick="startGame('hard')"><div><div class="diff-name">Hard</div><div class="diff-desc">For experienced players</div></div></button>
+  <button class="diff-option" onclick="startGame('expert')"><div><div class="diff-name">Expert</div><div class="diff-desc">The ultimate test</div></div></button>
+</div>
+
+<!-- PAUSE OVERLAY -->
+<div class="overlay pause-overlay" id="pauseOverlay" onclick="resumeGame()">
+  <button class="pause-play-btn" onclick="resumeGame()">&#x25B6;</button>
+  <div class="pause-text">Game Paused</div>
+  <div class="pause-subtext">Tap anywhere to resume</div>
+</div>
+
+<!-- WIN DIALOG -->
+<div class="overlay" id="winDialog">
+  <div class="overlay-backdrop"></div>
+  <div class="dialog">
+    <div class="dialog-icon">&#x1F3C6;</div>
+    <div class="dialog-title">Congratulations!</div>
+    <div class="dialog-text" id="winText">You completed the puzzle</div>
+    <div class="dialog-stats" id="winStats"></div>
+    <button class="btn btn-primary" onclick="showDifficultySheet();hideDialog('winDialog')">New Game</button>
+    <button class="btn-text" onclick="hideDialog('winDialog');showScreen('home')">Home</button>
+  </div>
+</div>
+
+<!-- GAME OVER DIALOG -->
+<div class="overlay" id="gameOverDialog">
+  <div class="overlay-backdrop"></div>
+  <div class="dialog">
+    <div class="dialog-icon" style="color:var(--error)">&#x274C;</div>
+    <div class="dialog-title">Game Over</div>
+    <div class="dialog-text">You made too many mistakes.<br>Better luck next time!</div>
+    <button class="btn btn-primary" onclick="hideDialog('gameOverDialog');startGame(G.difficulty)">Try Again</button>
+    <button class="btn-text" onclick="hideDialog('gameOverDialog');showScreen('home')">Home</button>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div class="overlay" id="loadingOverlay">
+  <div class="loading">
+    <div class="spinner"></div>
+    <div>Generating puzzle...</div>
+  </div>
+</div>
+
+<script>
+// ===== SETTINGS =====
+const DEFAULT_SETTINGS = {
+  highlightMatching: true,
+  highlightRowColBox: true,
+  autoRemoveNotes: true,
+  showTimer: true,
+  showMistakes: true,
+  limitMistakes: true,
+  hapticFeedback: true
+};
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('sudoku_settings'));
+    return { ...DEFAULT_SETTINGS, ...s };
+  } catch { return { ...DEFAULT_SETTINGS }; }
+}
+function saveSettings(s) { localStorage.setItem('sudoku_settings', JSON.stringify(s)); }
+let S = loadSettings();
+
+// ===== SUDOKU ENGINE =====
+function isValid(grid, row, col, num) {
+  for (let c = 0; c < 9; c++) if (grid[row][c] === num) return false;
+  for (let r = 0; r < 9; r++) if (grid[r][col] === num) return false;
+  const br = Math.floor(row/3)*3, bc = Math.floor(col/3)*3;
+  for (let r = br; r < br+3; r++)
+    for (let c = bc; c < bc+3; c++)
+      if (grid[r][c] === num) return false;
+  return true;
+}
+
+function solve(grid, randomize) {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (grid[r][c] === 0) {
+        const nums = randomize ? shuffle([1,2,3,4,5,6,7,8,9]) : [1,2,3,4,5,6,7,8,9];
+        for (const n of nums) {
+          if (isValid(grid, r, c, n)) {
+            grid[r][c] = n;
+            if (solve(grid, randomize)) return true;
+            grid[r][c] = 0;
+          }
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function countSolutions(grid, limit) {
+  let count = 0;
+  function helper() {
+    if (count >= limit) return;
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (grid[r][c] === 0) {
+          for (let n = 1; n <= 9; n++) {
+            if (count >= limit) return;
+            if (isValid(grid, r, c, n)) {
+              grid[r][c] = n;
+              helper();
+              grid[r][c] = 0;
+            }
+          }
+          return;
+        }
+      }
+    }
+    count++;
+  }
+  helper();
+  return count;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function copyGrid(g) { return g.map(r => [...r]); }
+
+function generatePuzzle(difficulty) {
+  const clueRanges = { easy:[36,42], medium:[30,35], hard:[25,29], expert:[20,24] };
+  const [minC, maxC] = clueRanges[difficulty];
+  const targetClues = minC + Math.floor(Math.random() * (maxC - minC + 1));
+
+  // Generate complete solution
+  const solution = Array.from({length:9}, () => Array(9).fill(0));
+  // Fill diagonal boxes
+  for (let b = 0; b < 3; b++) {
+    const nums = shuffle([1,2,3,4,5,6,7,8,9]);
+    let idx = 0;
+    for (let r = b*3; r < b*3+3; r++)
+      for (let c = b*3; c < b*3+3; c++)
+        solution[r][c] = nums[idx++];
+  }
+  solve(solution, true);
+
+  // Remove cells
+  const puzzle = copyGrid(solution);
+  const positions = shuffle([...Array(81).keys()]);
+  let clues = 81;
+
+  for (const pos of positions) {
+    if (clues <= targetClues) break;
+    const r = Math.floor(pos/9), c = pos%9;
+    const backup = puzzle[r][c];
+    if (backup === 0) continue;
+    puzzle[r][c] = 0;
+    const test = copyGrid(puzzle);
+    if (countSolutions(test, 2) !== 1) {
+      puzzle[r][c] = backup;
+    } else {
+      clues--;
+    }
+  }
+
+  return { puzzle, solution };
+}
+
+// ===== GAME STATE =====
+let G = {
+  board: null,         // 9x9 array of {value, isGiven, isError, notes:[]}
+  solution: null,
+  difficulty: 'easy',
+  selectedCell: null,  // [row,col] or null
+  mistakes: 0,
+  maxMistakes: 3,
+  elapsed: 0,
+  notesMode: false,
+  hintsUsed: 0,
+  undoStack: [],
+  state: 'menu',      // menu, playing, paused, won, gameover
+  timerInterval: null
+};
+
+// ===== SCREEN NAV =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'home') updateContinueButton();
+  if (id === 'statistics') renderStatistics();
+  if (id === 'settings') renderSettings();
+  if (id === 'game' && G.state === 'playing') startTimer();
+}
+
+// ===== HOME =====
+function updateContinueButton() {
+  const saved = localStorage.getItem('sudoku_game');
+  document.getElementById('continueBtn').style.display = saved ? 'block' : 'none';
+}
+
+function showDifficultySheet() {
+  document.getElementById('difficultySheet').classList.add('active');
+  document.getElementById('sheetBackdrop').classList.add('active');
+}
+function hideDifficultySheet() {
+  document.getElementById('difficultySheet').classList.remove('active');
+  document.getElementById('sheetBackdrop').classList.remove('active');
+}
+
+// ===== GAME =====
+function startGame(difficulty) {
+  hideDifficultySheet();
+  showScreen('game');
+  document.getElementById('loadingOverlay').classList.add('active');
+
+  setTimeout(() => {
+    const { puzzle, solution } = generatePuzzle(difficulty);
+    G.solution = solution;
+    G.difficulty = difficulty;
+    G.mistakes = 0;
+    G.elapsed = 0;
+    G.notesMode = false;
+    G.hintsUsed = 0;
+    G.undoStack = [];
+    G.selectedCell = null;
+    G.state = 'playing';
+    G.board = puzzle.map((row, r) => row.map((val, c) => ({
+      value: val,
+      isGiven: val !== 0,
+      isError: false,
+      notes: []
+    })));
+
+    recordGameStarted(difficulty);
+    document.getElementById('loadingOverlay').classList.remove('active');
+    updateNotesBtn();
+    updateUndoBtn();
+    renderNumberPad();
+    renderBoard();
+    updateHeader();
+    startTimer();
+    saveGame();
+  }, 50);
+}
+
+function continueGame() {
+  const saved = JSON.parse(localStorage.getItem('sudoku_game'));
+  if (!saved) return;
+  G = { ...G, ...saved, timerInterval: null };
+  G.state = 'playing';
+  showScreen('game');
+  updateNotesBtn();
+  updateUndoBtn();
+  renderNumberPad();
+  renderBoard();
+  updateHeader();
+  startTimer();
+}
+
+function goHome() {
+  saveGame();
+  stopTimer();
+  showScreen('home');
+}
+
+function pauseGame() {
+  if (G.state !== 'playing') return;
+  G.state = 'paused';
+  stopTimer();
+  document.getElementById('pauseOverlay').classList.add('active');
+  saveGame();
+}
+
+function resumeGame() {
+  if (G.state !== 'paused') return;
+  G.state = 'playing';
+  document.getElementById('pauseOverlay').classList.remove('active');
+  startTimer();
+}
+
+function startTimer() {
+  stopTimer();
+  G.timerInterval = setInterval(() => {
+    if (G.state === 'playing') {
+      G.elapsed++;
+      updateTimerDisplay();
+    }
+  }, 1000);
+}
+function stopTimer() {
+  if (G.timerInterval) { clearInterval(G.timerInterval); G.timerInterval = null; }
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(G.elapsed / 60);
+  const s = G.elapsed % 60;
+  const el = document.getElementById('gameTimer');
+  el.textContent = `\u23F1 ${m}:${s.toString().padStart(2,'0')}`;
+  el.style.display = S.showTimer ? '' : 'none';
+}
+
+function updateHeader() {
+  document.getElementById('gameDifficulty').textContent =
+    G.difficulty.charAt(0).toUpperCase() + G.difficulty.slice(1);
+
+  const mel = document.getElementById('gameMistakes');
+  if (S.showMistakes) {
+    mel.style.display = '';
+    mel.textContent = S.limitMistakes ? `Mistakes: ${G.mistakes}/${G.maxMistakes}` : `Mistakes: ${G.mistakes}`;
+    mel.className = 'game-mistakes' + (G.mistakes > 0 ? ' has-errors' : '');
+  } else {
+    mel.style.display = 'none';
+  }
+  updateTimerDisplay();
+}
+
+function saveGame() {
+  if (G.state !== 'playing' && G.state !== 'paused') return;
+  const data = {
+    board: G.board,
+    solution: G.solution,
+    difficulty: G.difficulty,
+    mistakes: G.mistakes,
+    elapsed: G.elapsed,
+    notesMode: G.notesMode,
+    hintsUsed: G.hintsUsed,
+    undoStack: G.undoStack,
+    selectedCell: G.selectedCell,
+    state: G.state
+  };
+  localStorage.setItem('sudoku_game', JSON.stringify(data));
+}
+
+function deleteSave() {
+  localStorage.removeItem('sudoku_game');
+}
+
+// ===== BOARD RENDERING (Canvas) =====
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+
+function renderBoard() {
+  const container = document.querySelector('.board-container');
+  const maxW = container.clientWidth - 16;
+  const maxH = container.clientHeight - 16;
+  const size = Math.min(maxW, maxH);
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.style.width = size + 'px';
+  canvas.style.height = size + 'px';
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const cellSize = size / 9;
+  const cs = getComputedStyle(document.documentElement);
+  const getColor = (name) => cs.getPropertyValue(name).trim();
+
+  // Draw cell backgrounds
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const cell = G.board[r][c];
+      const sel = G.selectedCell;
+      let bg = getColor('--cell-bg');
+
+      if (sel) {
+        const [sr, sc] = sel;
+        const sameBox = Math.floor(r/3)===Math.floor(sr/3) && Math.floor(c/3)===Math.floor(sc/3);
+        const selVal = G.board[sr][sc].value;
+
+        if (r === sr && c === sc) {
+          bg = getColor('--selected-cell');
+        } else if (cell.isError) {
+          bg = getColor('--error-bg');
+        } else if (S.highlightMatching && cell.value !== 0 && !cell.isError && selVal !== 0 && cell.value === selVal) {
+          bg = getColor('--matching-cell');
+        } else if (S.highlightRowColBox && (r === sr || c === sc || sameBox)) {
+          bg = getColor('--highlighted-cell');
+        } else if (cell.isError) {
+          bg = getColor('--error-bg');
+        }
+      } else if (cell.isError) {
+        bg = getColor('--error-bg');
+      }
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
+    }
+  }
+
+  // Draw numbers and notes
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const cell = G.board[r][c];
+      const x = c * cellSize;
+      const y = r * cellSize;
+
+      if (cell.value !== 0) {
+        let color;
+        if (cell.isError) color = getColor('--error');
+        else if (cell.isGiven) color = getColor('--given-text');
+        else color = getColor('--user-text');
+
+        ctx.fillStyle = color;
+        ctx.font = `${cell.isGiven ? '700' : '500'} ${cellSize * 0.55}px -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cell.value.toString(), x + cellSize/2, y + cellSize/2 + 1);
+      } else if (cell.notes.length > 0) {
+        const noteSize = cellSize / 3;
+        ctx.fillStyle = getColor('--notes-text');
+        ctx.font = `400 ${noteSize * 0.6}px -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const n of cell.notes) {
+          const nr = Math.floor((n-1)/3);
+          const nc = (n-1) % 3;
+          ctx.fillText(n.toString(), x + nc*noteSize + noteSize/2, y + nr*noteSize + noteSize/2 + 1);
+        }
+      }
+    }
+  }
+
+  // Draw grid lines
+  ctx.strokeStyle = getColor('--grid-thin');
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 9; i++) {
+    if (i % 3 === 0) continue;
+    ctx.beginPath();
+    ctx.moveTo(i * cellSize, 0); ctx.lineTo(i * cellSize, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i * cellSize); ctx.lineTo(size, i * cellSize);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = getColor('--grid-thick');
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i <= 9; i += 3) {
+    ctx.beginPath();
+    ctx.moveTo(i * cellSize, 0); ctx.lineTo(i * cellSize, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i * cellSize); ctx.lineTo(size, i * cellSize);
+    ctx.stroke();
+  }
+}
+
+// Touch/click handling
+canvas.addEventListener('pointerdown', (e) => {
+  if (G.state !== 'playing') return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const cellSize = rect.width / 9;
+  const col = Math.floor(x / cellSize);
+  const row = Math.floor(y / cellSize);
+  if (row >= 0 && row < 9 && col >= 0 && col < 9) {
+    G.selectedCell = [row, col];
+    renderBoard();
+  }
+});
+
+// ===== GAME ACTIONS =====
+function inputNumber(num) {
+  if (G.state !== 'playing' || !G.selectedCell) return;
+  const [r, c] = G.selectedCell;
+  const cell = G.board[r][c];
+  if (cell.isGiven) return;
+
+  if (G.notesMode) {
+    if (cell.value !== 0) return;
+    const oldNotes = [...cell.notes];
+    const idx = cell.notes.indexOf(num);
+    const newNotes = idx >= 0 ? cell.notes.filter(n => n !== num) : [...cell.notes, num].sort();
+    G.undoStack.push({ r, c, prevValue: 0, prevNotes: oldNotes, newValue: 0, newNotes });
+    cell.notes = newNotes;
+    updateUndoBtn();
+    renderBoard();
+    debounceSave();
+  } else {
+    const oldVal = cell.value;
+    const oldNotes = [...cell.notes];
+    G.undoStack.push({ r, c, prevValue: oldVal, prevNotes: oldNotes, newValue: num, newNotes: [] });
+
+    const correct = G.solution[r][c] === num;
+    cell.value = num;
+    cell.notes = [];
+    cell.isError = !correct;
+
+    if (!correct) {
+      G.mistakes++;
+      updateHeader();
+    } else if (S.autoRemoveNotes) {
+      removeNotesFor(r, c, num);
+    }
+
+    updateUndoBtn();
+    renderBoard();
+    renderNumberPad();
+
+    if (S.limitMistakes && G.mistakes >= G.maxMistakes) {
+      gameOver();
+    } else if (checkWin()) {
+      gameWon();
+    } else {
+      debounceSave();
+    }
+  }
+}
+
+function removeNotesFor(row, col, num) {
+  const br = Math.floor(row/3)*3, bc = Math.floor(col/3)*3;
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (r === row || c === col || (Math.floor(r/3)*3===br && Math.floor(c/3)*3===bc)) {
+        G.board[r][c].notes = G.board[r][c].notes.filter(n => n !== num);
+      }
+    }
+  }
+}
+
+function eraseCell() {
+  if (G.state !== 'playing' || !G.selectedCell) return;
+  const [r, c] = G.selectedCell;
+  const cell = G.board[r][c];
+  if (cell.isGiven || (cell.value === 0 && cell.notes.length === 0)) return;
+
+  G.undoStack.push({ r, c, prevValue: cell.value, prevNotes: [...cell.notes], newValue: 0, newNotes: [] });
+  cell.value = 0;
+  cell.notes = [];
+  cell.isError = false;
+  updateUndoBtn();
+  renderBoard();
+  renderNumberPad();
+  debounceSave();
+}
+
+function toggleNotes() {
+  G.notesMode = !G.notesMode;
+  updateNotesBtn();
+}
+
+function updateNotesBtn() {
+  const btn = document.getElementById('notesBtn');
+  btn.classList.toggle('active', G.notesMode);
+}
+
+function undo() {
+  if (G.undoStack.length === 0) return;
+  const move = G.undoStack.pop();
+  const cell = G.board[move.r][move.c];
+
+  // If we're undoing a mistake
+  if (cell.isError && cell.value !== 0) {
+    G.mistakes = Math.max(0, G.mistakes - 1);
+    updateHeader();
+  }
+
+  cell.value = move.prevValue;
+  cell.notes = [...move.prevNotes];
+  cell.isError = move.prevValue !== 0 ? G.solution[move.r][move.c] !== move.prevValue : false;
+
+  G.selectedCell = [move.r, move.c];
+  updateUndoBtn();
+  renderBoard();
+  renderNumberPad();
+  debounceSave();
+}
+
+function updateUndoBtn() {
+  document.getElementById('undoBtn').classList.toggle('disabled', G.undoStack.length === 0);
+}
+
+function useHint() {
+  if (G.state !== 'playing') return;
+  let target = null;
+  if (G.selectedCell) {
+    const [r, c] = G.selectedCell;
+    if (!G.board[r][c].isGiven && G.board[r][c].value === 0) target = [r, c];
+  }
+  if (!target) {
+    for (let r = 0; r < 9 && !target; r++)
+      for (let c = 0; c < 9 && !target; c++)
+        if (!G.board[r][c].isGiven && G.board[r][c].value === 0) target = [r, c];
+  }
+  if (!target) return;
+
+  const [r, c] = target;
+  const cell = G.board[r][c];
+  const correctVal = G.solution[r][c];
+
+  G.undoStack.push({ r, c, prevValue: cell.value, prevNotes: [...cell.notes], newValue: correctVal, newNotes: [] });
+
+  cell.value = correctVal;
+  cell.notes = [];
+  cell.isError = false;
+  cell.isGiven = true;
+  G.hintsUsed++;
+  G.selectedCell = target;
+
+  if (S.autoRemoveNotes) removeNotesFor(r, c, correctVal);
+
+  const badge = document.getElementById('hintBadge');
+  badge.textContent = G.hintsUsed > 0 ? G.hintsUsed : '';
+  updateUndoBtn();
+  renderBoard();
+  renderNumberPad();
+
+  if (checkWin()) gameWon();
+  else debounceSave();
+}
+
+function checkWin() {
+  for (let r = 0; r < 9; r++)
+    for (let c = 0; c < 9; c++)
+      if (G.board[r][c].value === 0 || G.board[r][c].isError) return false;
+  return true;
+}
+
+function gameWon() {
+  G.state = 'won';
+  stopTimer();
+  deleteSave();
+  recordGameWon(G.difficulty, G.elapsed);
+
+  document.getElementById('winText').textContent = `You completed the ${G.difficulty.charAt(0).toUpperCase()+G.difficulty.slice(1)} puzzle`;
+  document.getElementById('winStats').innerHTML = `
+    <div class="dialog-stat"><div class="dialog-stat-value">${formatTime(G.elapsed)}</div><div class="dialog-stat-label">Time</div></div>
+    <div class="dialog-stat"><div class="dialog-stat-value">${G.mistakes}</div><div class="dialog-stat-label">Mistakes</div></div>
+    <div class="dialog-stat"><div class="dialog-stat-value">${G.difficulty.charAt(0).toUpperCase()+G.difficulty.slice(1)}</div><div class="dialog-stat-label">Difficulty</div></div>
+  `;
+  document.getElementById('winDialog').classList.add('active');
+}
+
+function gameOver() {
+  G.state = 'gameover';
+  stopTimer();
+  deleteSave();
+  recordGameLost(G.difficulty, G.elapsed);
+  document.getElementById('gameOverDialog').classList.add('active');
+}
+
+function hideDialog(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+let saveTimeout = null;
+function debounceSave() {
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveGame, 500);
+}
+
+// ===== NUMBER PAD =====
+function renderNumberPad() {
+  const pad = document.getElementById('numberPad');
+  const counts = {};
+  if (G.board) {
+    for (let r = 0; r < 9; r++)
+      for (let c = 0; c < 9; c++) {
+        const v = G.board[r][c].value;
+        if (v > 0 && !G.board[r][c].isError) counts[v] = (counts[v] || 0) + 1;
+      }
+  }
+  pad.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const used = counts[n] || 0;
+    const remaining = 9 - used;
+    const complete = remaining <= 0;
+    const btn = document.createElement('button');
+    btn.className = 'num-btn' + (complete ? ' complete' : '');
+    btn.innerHTML = `<span class="num-remaining">${remaining}</span><span class="num-value">${n}</span>`;
+    btn.onclick = () => inputNumber(n);
+    pad.appendChild(btn);
+  }
+}
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// ===== STATISTICS =====
+function getStats() {
+  try { return JSON.parse(localStorage.getItem('sudoku_stats')) || {}; }
+  catch { return {}; }
+}
+function setStats(s) { localStorage.setItem('sudoku_stats', JSON.stringify(s)); }
+
+function getStatFor(diff) {
+  const all = getStats();
+  return all[diff] || { started:0, won:0, lost:0, streak:0, bestStreak:0, bestTime:null, avgTime:null, totalTime:0 };
+}
+
+function recordGameStarted(diff) {
+  const all = getStats();
+  const s = all[diff] || { started:0, won:0, lost:0, streak:0, bestStreak:0, bestTime:null, avgTime:null, totalTime:0 };
+  s.started++;
+  all[diff] = s;
+  setStats(all);
+}
+
+function recordGameWon(diff, time) {
+  const all = getStats();
+  const s = all[diff] || { started:0, won:0, lost:0, streak:0, bestStreak:0, bestTime:null, avgTime:null, totalTime:0 };
+  s.won++;
+  s.streak++;
+  s.bestStreak = Math.max(s.streak, s.bestStreak);
+  s.bestTime = s.bestTime === null ? time : Math.min(s.bestTime, time);
+  s.avgTime = s.avgTime === null ? time : Math.round(((s.avgTime * (s.won-1)) + time) / s.won);
+  s.totalTime += time;
+  all[diff] = s;
+  setStats(all);
+}
+
+function recordGameLost(diff, time) {
+  const all = getStats();
+  const s = all[diff] || { started:0, won:0, lost:0, streak:0, bestStreak:0, bestTime:null, avgTime:null, totalTime:0 };
+  s.lost++;
+  s.streak = 0;
+  s.totalTime += time;
+  all[diff] = s;
+  setStats(all);
+}
+
+let currentStatTab = 'easy';
+function renderStatistics() {
+  const tabs = document.getElementById('statsTabs');
+  tabs.innerHTML = '';
+  for (const d of ['easy','medium','hard','expert']) {
+    const btn = document.createElement('button');
+    btn.className = 'stats-tab' + (d === currentStatTab ? ' active' : '');
+    btn.textContent = d.charAt(0).toUpperCase() + d.slice(1);
+    btn.onclick = () => { currentStatTab = d; renderStatistics(); };
+    tabs.appendChild(btn);
+  }
+
+  const s = getStatFor(currentStatTab);
+  const grid = document.getElementById('statsGrid');
+  const winRate = s.started > 0 ? Math.round(s.won * 100 / s.started) + '%' : '—';
+  grid.innerHTML = `
+    <div class="stat-card"><div class="stat-value">${s.started}</div><div class="stat-label">Games Started</div></div>
+    <div class="stat-card"><div class="stat-value">${s.won}</div><div class="stat-label">Games Won</div></div>
+    <div class="stat-card"><div class="stat-value">${winRate}</div><div class="stat-label">Win Rate</div></div>
+    <div class="stat-card"><div class="stat-value">${s.lost}</div><div class="stat-label">Games Lost</div></div>
+    <div class="stat-card"><div class="stat-value">${s.bestTime !== null ? formatTime(s.bestTime) : '—'}</div><div class="stat-label">Best Time</div></div>
+    <div class="stat-card"><div class="stat-value">${s.avgTime !== null ? formatTime(s.avgTime) : '—'}</div><div class="stat-label">Average Time</div></div>
+    <div class="stat-card"><div class="stat-value">${s.streak}</div><div class="stat-label">Current Streak</div></div>
+    <div class="stat-card"><div class="stat-value">${s.bestStreak}</div><div class="stat-label">Best Streak</div></div>
+    <div class="stat-card full"><div class="stat-value">${formatTimeLong(s.totalTime)}</div><div class="stat-label">Total Time Played</div></div>
+  `;
+}
+
+function formatTimeLong(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+  return `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+// ===== SETTINGS =====
+function renderSettings() {
+  const c = document.getElementById('settingsContent');
+  c.innerHTML = `
+    <div class="settings-section">Gameplay</div>
+    ${settingRow('Highlight Matching Numbers', 'Highlight cells with the same number', 'highlightMatching')}
+    ${settingRow('Highlight Row, Column & Box', 'Highlight related cells when selecting', 'highlightRowColBox')}
+    ${settingRow('Auto-Remove Notes', 'Remove notes when placing a number', 'autoRemoveNotes')}
+    <div class="settings-divider"></div>
+    <div class="settings-section">Display</div>
+    ${settingRow('Show Timer', 'Display game timer', 'showTimer')}
+    ${settingRow('Show Mistakes Counter', 'Display number of mistakes', 'showMistakes')}
+    ${settingRow('Limit Mistakes', 'Game over after 3 mistakes (disable for unlimited)', 'limitMistakes')}
+    <div class="settings-divider"></div>
+    <div class="settings-section">Feedback</div>
+    ${settingRow('Haptic Feedback', 'Vibrate on button press', 'hapticFeedback')}
+  `;
+}
+
+function settingRow(title, desc, key) {
+  return `
+    <div class="settings-row">
+      <div class="settings-row-text">
+        <div class="settings-row-title">${title}</div>
+        <div class="settings-row-desc">${desc}</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" ${S[key] ? 'checked' : ''} onchange="toggleSetting('${key}', this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  `;
+}
+
+function toggleSetting(key, val) {
+  S[key] = val;
+  saveSettings(S);
+  if (G.state === 'playing' || G.state === 'paused') {
+    updateHeader();
+    renderBoard();
+  }
+}
+
+// ===== VISIBILITY HANDLING =====
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && G.state === 'playing') {
+    pauseGame();
+  }
+});
+
+// ===== RESIZE =====
+window.addEventListener('resize', () => {
+  if (G.board) renderBoard();
+});
+
+// ===== KEYBOARD SUPPORT =====
+document.addEventListener('keydown', (e) => {
+  if (G.state !== 'playing') return;
+  const key = parseInt(e.key);
+  if (key >= 1 && key <= 9) inputNumber(key);
+  if (e.key === 'Backspace' || e.key === 'Delete') eraseCell();
+  if (e.key === 'z' && (e.ctrlKey || e.metaKey)) undo();
+  if (e.key === 'n') toggleNotes();
+});
+
+// ===== INIT =====
+updateContinueButton();
+
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
